@@ -20,7 +20,7 @@ import (
 var assetsFS embed.FS
 
 func defaultIsAllow(c *gin.Context) bool {
-	return true
+	return false
 }
 
 // AuthOptions 认证中间件配置选项
@@ -64,7 +64,7 @@ func AuthMiddleware(opts ...*AuthOptions) gin.HandlerFunc {
 		}
 
 		// 检查是否有登录cookie
-		token, err := c.Cookie(AuthCookieName)
+		token, err := c.Cookie(AuthCookieName(c))
 		if err != nil || token == "" {
 			// 没有登录，跳转到登录页面
 			if c.Request.Method == "GET" && c.Request.URL.Path != options.LoginPath {
@@ -153,7 +153,7 @@ func LoginHandler(usernameValidator func(string, string) bool) gin.HandlerFunc {
 			token := generateSignedToken(username, SignedSecret)
 
 			// 设置cookie，有效期24小时
-			c.SetCookie(AuthCookieName, token, 86400, "/", "", false, true)
+			c.SetCookie(AuthCookieName(c), token, 86400, "/", "", false, true)
 
 			// 登录成功，跳转到首页或之前的页面
 			redirectURL := c.DefaultQuery("redirect", "/")
@@ -165,20 +165,43 @@ func LoginHandler(usernameValidator func(string, string) bool) gin.HandlerFunc {
 	}
 }
 
+func getHostPart(c *gin.Context) string {
+	h := c.Request.Host
+	var buf strings.Builder
+	if strings.Contains(h,".") {
+		parts := strings.Split(h, ".")
+		if len(parts) > 0 {
+			// return parts[0]
+			buf.WriteString(parts[0])
+		}
+		if len(parts) >=2 {
+			buf.WriteString(parts[1])
+
+		}
+	}else {
+		buf.WriteString("X")
+	}
+	return buf.String()
+}
+
 // LogoutHandler 处理登出请求
 func LogoutHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 清除登录cookie
-		c.SetCookie(AuthCookieName, "", -1, "/", "", false, true)
+		c.SetCookie(AuthCookieName(c), "", -1, "/", "", false, true)
 		// 跳转到登录页面
 		c.Redirect(http.StatusFound, "/login")
 	}
 }
 
 var (
-	AuthCookieName = "AuthToken"
+	AuthCookieNamePrefix = "AuthToken"
 	SignedSecret   = "xxx"
 )
+
+func AuthCookieName(c *gin.Context) string {
+	return AuthCookieNamePrefix + getHostPart(c)
+}
 
 func init() {
 	hostname, err := os.Hostname()

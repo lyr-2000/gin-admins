@@ -31,9 +31,13 @@ import (
 func main() {
     r := gin.Default()
 
-    // 登录页面和登录处理
-    r.GET("/login", logins.LoginHandler())
-    r.POST("/login", logins.LoginHandler())
+    r.GET("/login", logins.LoginHandler(nil))
+	r.POST("/login", logins.LoginHandler(func(u, p string) bool {
+		return u == "test" && p == "testa"
+	}))
+
+	// 登出处理
+	r.GET("/logout", logins.LogoutHandler())
 
     // 登出处理
     r.GET("/logout", logins.LogoutHandler())
